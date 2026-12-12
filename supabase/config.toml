@@ -1,0 +1,4 @@
+project_id = "pink-orbit"
+
+[functions.delete-account]
+verify_jwt = true

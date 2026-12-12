@@ -38,6 +38,7 @@
     <!-- FontAwesome & Canvas Confetti -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <!-- Google Fonts: Quicksand & Outfit -->
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
     <style>
@@ -138,6 +139,10 @@
 
             <button id="btn-request-notif" class="p-2.5 rounded-2xl bg-pinky-100 hover:bg-pinky-200 text-pinky-700 border border-pinky-300 transition flex items-center gap-1 text-xs font-bold" title="Activează Notificări Browser">
                 <i class="fa-solid fa-bell text-pinky-500"></i> <span class="hidden sm:inline">Notificări</span>
+            </button>
+
+            <button id="btn-open-account" class="p-2.5 rounded-2xl bg-pinky-100 hover:bg-pinky-200 text-pinky-700 border border-pinky-300 transition flex items-center gap-1 text-xs font-bold">
+                <i class="fa-solid fa-user text-pinky-500"></i> <span id="account-button-label">Sync</span>
             </button>
 
             <button id="btn-open-settings" class="p-2.5 rounded-2xl bg-pinky-100 hover:bg-pinky-200 text-pinky-700 border border-pinky-300 transition">
@@ -407,6 +412,41 @@
         </div>
     </div>
 
+    <!-- Account and sync -->
+    <div id="account-modal" class="fixed inset-0 bg-pinky-950/40 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="cute-card max-w-md w-full rounded-3xl p-6 relative shadow-2xl">
+            <button id="btn-close-account" class="absolute top-4 right-4 text-pinky-400 hover:text-pinky-700">
+                <i class="fa-solid fa-xmark text-xl"></i>
+            </button>
+            <h3 class="text-lg font-bold text-pinky-900 mb-1 flex items-center gap-2">
+                <span>☁️</span> Sincronizare privată
+            </h3>
+            <p class="text-xs text-pinky-600 mb-4">Fără cont, sarcinile rămân doar în acest browser. Conectează-te pentru a le sincroniza pe dispozitivele tale.</p>
+
+            <form id="account-sign-in-form" class="space-y-3">
+                <label for="account-email" class="block text-xs font-bold text-pinky-800">Adresa ta de email</label>
+                <input type="email" id="account-email" required autocomplete="email" placeholder="nume@exemplu.com" class="w-full bg-white border border-pinky-200 focus:border-pinky-400 rounded-xl px-3.5 py-2 text-sm text-pinky-900 outline-none">
+                <button type="submit" id="btn-send-sign-in-link" class="w-full py-2.5 rounded-xl bg-pinky-500 hover:bg-pinky-600 font-bold text-sm text-white transition">
+                    Trimite link de autentificare
+                </button>
+            </form>
+
+            <div id="account-signed-in" class="hidden space-y-3">
+                <p class="text-sm text-pinky-800">Conectat ca <strong id="account-email-label"></strong></p>
+                <p id="account-sync-status" class="text-xs text-pinky-600">Sarcinile tale se sincronizează privat.</p>
+                <button id="btn-retry-sync" class="w-full py-2 rounded-xl bg-pinky-100 hover:bg-pinky-200 text-pinky-800 font-bold text-xs">Reîncearcă sincronizarea</button>
+                <button id="btn-sign-out" class="w-full py-2 rounded-xl bg-pinky-100 hover:bg-pinky-200 text-pinky-800 font-bold text-xs">Deconectare</button>
+                <button id="btn-delete-account" class="w-full py-2 rounded-xl border border-rose-300 text-rose-600 hover:bg-rose-50 font-bold text-xs">Șterge contul și datele</button>
+            </div>
+
+            <p id="account-auth-message" class="text-xs text-pinky-600 mt-3" role="status"></p>
+        </div>
+    </div>
+
+    <div id="app-loading" class="fixed inset-0 z-[60] bg-cute-bg/95 flex items-center justify-center text-pinky-700 font-bold">
+        Se încarcă planificatorul...
+    </div>
+
     <!-- Motivational Notification Toast -->
     <div id="toast" class="fixed bottom-6 right-6 z-50 cute-card rounded-2xl p-4 border border-pinky-300 shadow-2xl flex items-center space-x-3 transition-all duration-300 transform translate-y-20 opacity-0 pointer-events-none max-w-sm">
         <div class="w-10 h-10 rounded-2xl bg-pinky-100 text-pinky-600 flex items-center justify-center shrink-0 text-xl">
@@ -440,6 +480,10 @@
         ];
 
         // --- DATA STATE & PERSISTENCE ---
+        const SUPABASE_URL = 'https://avvzytiyxiwuqosnzegm.supabase.co';
+        const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_0BfV-HQDQuqs_fUffC-_jw_1k5KxZp6';
+        const LOCAL_STATE_KEY = 'girly_todo_state';
+        const ACCOUNT_CACHE_PREFIX = 'girly_todo_account_cache_';
         const DEFAULT_STATE = {
             tasks: [],
             reminders: [],
@@ -454,11 +498,329 @@
             pomoDuration: 25
         };
 
-        let appState = JSON.parse(localStorage.getItem('girly_todo_state')) || DEFAULT_STATE;
+        function freshDefaultState() {
+            return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        }
+
+        function readLocalState() {
+            const storedState = localStorage.getItem(LOCAL_STATE_KEY);
+            if (!storedState) return freshDefaultState();
+
+            const parsedState = JSON.parse(storedState);
+            return {
+                ...freshDefaultState(),
+                ...parsedState,
+                tasks: Array.isArray(parsedState.tasks) ? parsedState.tasks : [],
+                reminders: Array.isArray(parsedState.reminders) ? parsedState.reminders : []
+            };
+        }
+
+        function readAccountCache(userId) {
+            const cached = localStorage.getItem(`${ACCOUNT_CACHE_PREFIX}${userId}`);
+            if (!cached) return null;
+            const parsed = JSON.parse(cached);
+            return parsed.state
+                ? parsed
+                : { state: parsed, dirty: false };
+        }
+
+        function writeAccountCache(userId, state, dirty, savedAt = new Date().toISOString()) {
+            localStorage.setItem(`${ACCOUNT_CACHE_PREFIX}${userId}`, JSON.stringify({ state, dirty, savedAt }));
+        }
+
+        let appState = readLocalState();
+        let supabaseClient = null;
+        let currentUser = null;
+        let cloudStateReady = false;
+        let cloudSaveTimer = null;
+        let cloudSavePending = false;
+        let cloudChannel = null;
+        let authChangeQueue = Promise.resolve();
 
         function saveState() {
-            localStorage.setItem('girly_todo_state', JSON.stringify(appState));
+            if (currentUser) {
+                cloudSavePending = true;
+                writeAccountCache(currentUser.id, getSyncedState(), true);
+                if (cloudStateReady) {
+                    scheduleCloudSave();
+                }
+            } else {
+                localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(appState));
+            }
             updateStatsUI();
+        }
+
+        function getSyncedState() {
+            return {
+                tasks: appState.tasks,
+                reminders: appState.reminders,
+                completedCount: appState.completedCount || 0,
+                streakDays: appState.streakDays || 0
+            };
+        }
+
+        function mergeByKey(firstList, secondList, getKey) {
+            const merged = new Map();
+            [...firstList, ...secondList].forEach(item => merged.set(getKey(item), item));
+            return [...merged.values()];
+        }
+
+        function setCloudFields(baseState, cloudState) {
+            return {
+                ...baseState,
+                tasks: Array.isArray(cloudState.tasks) ? cloudState.tasks : [],
+                reminders: Array.isArray(cloudState.reminders) ? cloudState.reminders : [],
+                completedCount: cloudState.completedCount || 0,
+                streakDays: cloudState.streakDays || 0
+            };
+        }
+
+        function setAccountStatus(message) {
+            const status = document.getElementById('account-sync-status');
+            if (status) status.textContent = message;
+        }
+
+        function reportCloudSaveError(error) {
+            console.error('Cloud sync failed:', error);
+            setAccountStatus('Sincronizarea a eșuat. Modificările sunt păstrate pe acest dispozitiv; încearcă din nou.');
+            showToast('Sincronizare eșuată', 'Sarcinile nu au putut fi salvate în cloud.');
+        }
+
+        function updateAccountUI() {
+            const signedIn = Boolean(currentUser);
+            document.getElementById('account-sign-in-form')?.classList.toggle('hidden', signedIn);
+            document.getElementById('account-signed-in')?.classList.toggle('hidden', !signedIn);
+            document.getElementById('account-email-label').textContent = currentUser?.email || '';
+            document.getElementById('account-button-label').textContent = signedIn ? 'Cont' : 'Sync';
+            if (!signedIn) setAccountStatus('Sarcinile fără cont rămân doar în acest browser.');
+        }
+
+        function renderPlanner() {
+            if (appState.activeTaskId && !appState.tasks.some(task => task.id === appState.activeTaskId)) {
+                appState.activeTaskId = null;
+                document.getElementById('active-task-content')?.classList.add('hidden');
+                document.getElementById('active-task-empty')?.classList.remove('hidden');
+                document.getElementById('active-task-badge').textContent = 'Niciun task ales';
+                resetPomodoro();
+            }
+            renderTagSelector();
+            renderTagFilterBar();
+            renderTasks();
+            renderReminders();
+            drawWheel();
+            updateStatsUI();
+        }
+
+        function scheduleCloudSave() {
+            clearTimeout(cloudSaveTimer);
+            cloudSaveTimer = setTimeout(async () => {
+                if (!currentUser || !cloudStateReady) return;
+                const userId = currentUser.id;
+                const state = getSyncedState();
+                const updatedAt = new Date().toISOString();
+                let error;
+                try {
+                    ({ error } = await supabaseClient
+                        .from('planner_data')
+                        .upsert({
+                            user_id: userId,
+                            state,
+                            updated_at: updatedAt
+                        }, { onConflict: 'user_id' }));
+                } catch (requestError) {
+                    reportCloudSaveError(requestError);
+                    return;
+                }
+
+                if (error) {
+                    reportCloudSaveError(error);
+                    return;
+                }
+
+                if (currentUser?.id !== userId) return;
+                cloudSavePending = false;
+                writeAccountCache(userId, state, false, updatedAt);
+                setAccountStatus('Sincronizat în contul tău.');
+            }, 500);
+        }
+
+        async function persistCloudState() {
+            if (!currentUser || !supabaseClient || !cloudStateReady) return false;
+            const userId = currentUser.id;
+            const state = getSyncedState();
+            const updatedAt = new Date().toISOString();
+            let error;
+            try {
+                ({ error } = await supabaseClient
+                    .from('planner_data')
+                    .upsert({
+                        user_id: userId,
+                        state,
+                        updated_at: updatedAt
+                    }, { onConflict: 'user_id' }));
+            } catch (requestError) {
+                reportCloudSaveError(requestError);
+                return false;
+            }
+
+            if (error) {
+                reportCloudSaveError(error);
+                return false;
+            }
+
+            if (currentUser?.id !== userId) return false;
+            cloudSavePending = false;
+            writeAccountCache(userId, state, false, updatedAt);
+            setAccountStatus('Sincronizat în contul tău.');
+            return true;
+        }
+
+        function subscribeToCloudUpdates(userId) {
+            if (cloudChannel) supabaseClient.removeChannel(cloudChannel);
+            cloudChannel = supabaseClient
+                .channel(`planner-data-${userId}`)
+                .on('postgres_changes', {
+                    event: '*',
+                    schema: 'public',
+                    table: 'planner_data',
+                    filter: `user_id=eq.${userId}`
+                }, payload => {
+                    if (cloudSavePending || currentUser?.id !== userId || !payload.new?.state) return;
+                    appState = setCloudFields(appState, payload.new.state);
+                    writeAccountCache(userId, getSyncedState(), false, payload.new.updated_at);
+                    renderPlanner();
+                    setAccountStatus('Sincronizat în contul tău.');
+                })
+                .subscribe(status => {
+                    if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+                        setAccountStatus('Sincronizarea live nu este disponibilă; modificările se salvează în continuare.');
+                    }
+                });
+        }
+
+        async function loadCloudState(user, mergeLocalTasks) {
+            cloudStateReady = false;
+            setCloudStatusLoading();
+            const localState = readLocalState();
+            const cachedState = readAccountCache(user.id);
+            let data;
+            let error;
+            try {
+                ({ data, error } = await supabaseClient
+                    .from('planner_data')
+                    .select('state, updated_at')
+                    .eq('user_id', user.id)
+                    .maybeSingle());
+            } catch (requestError) {
+                error = requestError;
+            }
+
+            if (error) {
+                console.error('Cloud load failed:', error);
+                if (cachedState) appState = setCloudFields(localState, cachedState.state);
+                else appState = localState;
+                renderPlanner();
+                setAccountStatus('Cloud-ul nu este disponibil. Datele locale nu au fost șterse; încearcă din nou.');
+                showToast('Sincronizare indisponibilă', 'Verifică configurarea bazei de date și încearcă din nou.');
+                return;
+            }
+
+            const remoteState = data?.state || {};
+            const cachedIsNewer = cachedState?.dirty
+                && new Date(cachedState.savedAt).getTime() > new Date(data?.updated_at || 0).getTime();
+            appState = setCloudFields(localState, cachedIsNewer ? cachedState.state : remoteState);
+            const hasLocalTasks = mergeLocalTasks && (localState.tasks.length > 0 || localState.reminders.length > 0);
+            if (hasLocalTasks) {
+                appState.tasks = mergeByKey(localState.tasks, appState.tasks, task => task.id);
+                appState.reminders = mergeByKey(
+                    localState.reminders,
+                    appState.reminders,
+                    reminder => `${reminder.text}\u0000${reminder.datetime}`
+                );
+                appState.completedCount = Math.max(localState.completedCount || 0, appState.completedCount || 0);
+                appState.streakDays = Math.max(localState.streakDays || 0, appState.streakDays || 0);
+            }
+
+            cloudStateReady = true;
+            renderPlanner();
+            const saved = await persistCloudState();
+            subscribeToCloudUpdates(user.id);
+            if (saved && mergeLocalTasks) {
+                localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify({
+                    ...localState,
+                    tasks: [],
+                    reminders: [],
+                    completedCount: 0,
+                    streakDays: 0,
+                    activeTaskId: null
+                }));
+            }
+        }
+
+        function setCloudStatusLoading() {
+            setAccountStatus('Se încarcă sarcinile tale sincronizate...');
+        }
+
+        async function activateSession(session, mergeLocalTasks = true) {
+            const nextUser = session?.user || null;
+            if ((nextUser?.id || null) === (currentUser?.id || null)) {
+                updateAccountUI();
+                return;
+            }
+
+            document.getElementById('app-loading').classList.remove('hidden');
+            clearTimeout(cloudSaveTimer);
+            if (cloudChannel) {
+                supabaseClient.removeChannel(cloudChannel);
+                cloudChannel = null;
+            }
+            cloudSavePending = false;
+            currentUser = nextUser;
+            cloudStateReady = false;
+            updateAccountUI();
+
+            try {
+                if (currentUser) {
+                    await loadCloudState(currentUser, mergeLocalTasks);
+                } else {
+                    appState = readLocalState();
+                    renderPlanner();
+                }
+            } catch (error) {
+                console.error('Account data load failed:', error);
+                const cachedState = currentUser ? readAccountCache(currentUser.id) : null;
+                appState = cachedState
+                    ? setCloudFields(freshDefaultState(), cachedState.state)
+                    : freshDefaultState();
+                renderPlanner();
+                setAccountStatus('Sarcinile din cloud nu au putut fi încărcate. Datele locale nu au fost schimbate.');
+                showToast('Încărcare eșuată', 'Nu s-au putut încărca sarcinile sincronizate.');
+            } finally {
+                document.getElementById('app-loading').classList.add('hidden');
+            }
+        }
+
+        async function initializeCloudSync() {
+            if (!window.supabase?.createClient) {
+                throw new Error('Nu s-a încărcat biblioteca de sincronizare.');
+            }
+
+            supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+            const { data, error } = await supabaseClient.auth.getSession();
+            if (error) throw error;
+
+            await activateSession(data.session, true);
+            supabaseClient.auth.onAuthStateChange((event, session) => {
+                if (event === 'INITIAL_SESSION') return;
+                setTimeout(() => {
+                    authChangeQueue = authChangeQueue
+                        .then(() => activateSession(session, event === 'SIGNED_IN'))
+                        .catch(error => {
+                            console.error('Account state update failed:', error);
+                            showToast('Eroare de cont', 'Starea contului nu a putut fi actualizată.');
+                        });
+                }, 0);
+            });
         }
 
         function updateStatsUI() {
@@ -1054,13 +1416,115 @@
         }
 
         // --- INITIALIZATION & EVENT LISTENERS ---
-        window.addEventListener('load', () => {
-            renderTagSelector();
-            renderTagFilterBar();
-            renderTasks();
-            renderReminders();
-            drawWheel();
-            updateStatsUI();
+        window.addEventListener('load', async () => {
+            const accountModal = document.getElementById('account-modal');
+            const accountMessage = document.getElementById('account-auth-message');
+
+            try {
+                await initializeCloudSync();
+            } catch (error) {
+                console.error('Cloud sync initialization failed:', error);
+                appState = readLocalState();
+                updateAccountUI();
+                accountMessage.textContent = 'Sincronizarea nu este disponibilă acum. Poți continua fără cont.';
+                showToast('Sync indisponibil', 'Planificatorul local poate fi folosit în continuare.');
+            }
+
+            renderPlanner();
+            document.getElementById('app-loading').classList.add('hidden');
+
+            document.getElementById('btn-open-account')?.addEventListener('click', () => {
+                accountMessage.textContent = '';
+                accountModal?.classList.remove('hidden');
+            });
+            document.getElementById('btn-close-account')?.addEventListener('click', () => {
+                accountModal?.classList.add('hidden');
+            });
+            document.getElementById('account-sign-in-form')?.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                if (!supabaseClient) {
+                    accountMessage.textContent = 'Conectarea nu este disponibilă. Reîncarcă pagina și încearcă din nou.';
+                    return;
+                }
+
+                const email = document.getElementById('account-email').value.trim();
+                const button = document.getElementById('btn-send-sign-in-link');
+                button.disabled = true;
+                accountMessage.textContent = 'Se trimite linkul de autentificare...';
+
+                let error;
+                try {
+                    ({ error } = await supabaseClient.auth.signInWithOtp({
+                        email,
+                        options: { emailRedirectTo: `${location.origin}${location.pathname}` }
+                    }));
+                } catch (requestError) {
+                    error = requestError;
+                } finally {
+                    button.disabled = false;
+                }
+
+                if (error) {
+                    console.error('Email sign-in failed:', error);
+                    accountMessage.textContent = `Nu s-a putut trimite linkul: ${error.message}`;
+                    return;
+                }
+
+                accountMessage.textContent = 'Verifică emailul și deschide linkul de autentificare pe acest dispozitiv.';
+            });
+            document.getElementById('btn-retry-sync')?.addEventListener('click', async () => {
+                if (!currentUser) return;
+                try {
+                    await loadCloudState(currentUser, true);
+                } catch (error) {
+                    console.error('Cloud sync retry failed:', error);
+                    setAccountStatus('Nu s-a putut relua sincronizarea. Încearcă din nou mai târziu.');
+                    showToast('Sincronizare indisponibilă', 'Datele locale au fost păstrate.');
+                }
+            });
+            document.getElementById('btn-sign-out')?.addEventListener('click', async () => {
+                let error;
+                try {
+                    ({ error } = await supabaseClient.auth.signOut());
+                } catch (requestError) {
+                    error = requestError;
+                }
+                if (error) {
+                    console.error('Sign-out failed:', error);
+                    showToast('Deconectare eșuată', 'Nu s-a putut încheia sesiunea.');
+                } else {
+                    accountModal?.classList.add('hidden');
+                    showToast('Deconectat', 'Sarcinile tale rămân salvate în cont.');
+                }
+            });
+            document.getElementById('btn-delete-account')?.addEventListener('click', async () => {
+                if (!currentUser) return;
+                const confirmed = confirm('Ștergi definitiv contul și toate sarcinile sincronizate? Această acțiune nu poate fi anulată.');
+                if (!confirmed) return;
+
+                let error;
+                try {
+                    ({ error } = await supabaseClient.functions.invoke('delete-account'));
+                } catch (requestError) {
+                    error = requestError;
+                }
+                if (error) {
+                    console.error('Account deletion failed:', error);
+                    setAccountStatus('Ștergerea contului nu a reușit. Încearcă din nou sau contactează administratorul.');
+                    showToast('Ștergere eșuată', 'Contul nu a fost șters.');
+                    return;
+                }
+
+                localStorage.removeItem(`${ACCOUNT_CACHE_PREFIX}${currentUser.id}`);
+                const { error: signOutError } = await supabaseClient.auth.signOut();
+                if (signOutError) {
+                    console.error('Sign-out after account deletion failed:', signOutError);
+                    location.reload();
+                    return;
+                }
+                accountModal?.classList.add('hidden');
+                showToast('Cont șters', 'Contul și sarcinile sincronizate au fost șterse.');
+            });
 
             // Form Submit Listener
             const newForm = document.getElementById('add-task-form');
@@ -1170,10 +1634,22 @@
                 sendCallMeBotWhatsApp('🌸 Mesaj de test din Planificatorul tău roz!');
             });
 
-            document.getElementById('btn-reset-data')?.addEventListener('click', () => {
+            document.getElementById('btn-reset-data')?.addEventListener('click', async () => {
                 if (confirm('Sigur vrei să resetezi toate datele?')) {
-                    localStorage.removeItem('girly_todo_state');
-                    location.reload();
+                    if (currentUser) {
+                        appState.tasks = [];
+                        appState.reminders = [];
+                        appState.completedCount = 0;
+                        appState.streakDays = 0;
+                        appState.activeTaskId = null;
+                        saveState();
+                        clearTimeout(cloudSaveTimer);
+                        await persistCloudState();
+                        renderPlanner();
+                    } else {
+                        localStorage.removeItem(LOCAL_STATE_KEY);
+                        location.reload();
+                    }
                 }
             });
 
