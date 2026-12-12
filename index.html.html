@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Planificatorul Tău Roz - Roata Sarcini & Organizare</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        pinky: {
+                            50: '#fff1f2',
+                            100: '#ffe4e6',
+                            200: '#fecdd3',
+                            300: '#fda4af',
+                            400: '#fb7185',
+                            500: '#f43f5e',
+                            600: '#e11d48',
+                            700: '#be123c',
+                            800: '#9f1239',
+                        },
+                        cute: {
+                            bg: '#fff5f8',
+                            card: '#ffffff',
+                            lavender: '#f3e8ff',
+                            rose: '#fbe7ef',
+                            accent: '#ff69b4',
+                            magenta: '#d946ef'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome & Canvas Confetti -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <!-- Google Fonts: Quicksand & Outfit -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: linear-gradient(135deg, #fff0f5 0%, #ffe4e6 50%, #f3e8ff 100%);
+            color: #4c1d95;
+            min-height: 100vh;
+        }
+        h1, h2, h3, h4, .font-heading {
+            font-family: 'Outfit', sans-serif;
+        }
+        /* Custom scrollbar girly */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #ffe4e6;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #f43f5e;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #e11d48;
+        }
+        /* Girly Glassmorphism */
+        .glass-cute {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(12px);
+            border: 2px solid rgba(253, 164, 175, 0.4);
+            box-shadow: 0 10px 25px -5px rgba(244, 63, 94, 0.12);
+        }
+        .cute-card {
+            background: rgba(255, 255, 255, 0.95);
+            border: 2px solid #fecdd3;
+            box-shadow: 0 8px 20px rgba(251, 113, 133, 0.08);
+        }
+        .wheel-container {
+            position: relative;
+            filter: drop-shadow(0 15px 20px rgba(244, 63, 94, 0.2));
+        }
+        /* Kawaii Pointer */
+        .wheel-pointer {
+            position: absolute;
+            top: -14px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 20px solid transparent;
+            border-right: 20px solid transparent;
+            border-top: 36px solid #f43f5e;
+            z-index: 20;
+            filter: drop-shadow(0 4px 6px rgba(0,0,0,0.15));
+        }
+        .sparkle-btn {
+            background: linear-gradient(135deg, #ff758c 0%, #ff7eb3 100%);
+            transition: all 0.3s ease;
+        }
+        .sparkle-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(255, 117, 140, 0.4);
+        }
+    </style>
+</head>
+<body class="flex flex-col justify-between selection:bg-pinky-300 selection:text-pinky-900">
+
+    <!-- Header Navigation -->
+    <header class="glass-cute sticky top-0 z-30 px-4 lg:px-8 py-3.5 flex items-center justify-between rounded-b-3xl">
+        <div class="flex items-center space-x-3">
+            <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-pinky-400 to-cute-magenta flex items-center justify-center text-white shadow-lg shadow-pinky-300/50 transform rotate-3">
+                <i class="fa-solid fa-wand-magic-sparkles text-xl"></i>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold tracking-tight text-pinky-800 flex items-center gap-1.5">
+                    Planificatorul Tău 💖
+                </h1>
+                <p class="text-xs text-pinky-600 font-medium">Organizează-ți ziua mai ușor, fără stres ✨</p>
+            </div>
+        </div>
+
+        <!-- Header Stats & Actions -->
+        <div class="flex items-center space-x-3">
+            <div class="hidden md:flex items-center space-x-4 bg-pinky-50/90 px-4 py-2 rounded-2xl border border-pinky-200 text-xs shadow-inner">
+                <div class="flex items-center space-x-1.5" title="Serie de zile active">
+                    <span class="text-base">🔥</span>
+                    <span class="font-bold text-pinky-800" id="stat-streak">0 zile</span>
+                </div>
+                <div class="w-px h-4 bg-pinky-200"></div>
+                <div class="flex items-center space-x-1.5" title="Sarcini îndeplinite">
+                    <span class="text-base">🎀</span>
+                    <span class="font-bold text-pinky-800" id="stat-completed">0/0</span>
+                </div>
+            </div>
+
+            <button id="btn-request-notif" class="p-2.5 rounded-2xl bg-pinky-100 hover:bg-pinky-200 text-pinky-700 border border-pinky-300 transition flex items-center gap-1 text-xs font-bold" title="Activează Notificări Browser">
+                <i class="fa-solid fa-bell text-pinky-500"></i> <span class="hidden sm:inline">Notificări</span>
+            </button>
+
+            <button id="btn-open-settings" class="p-2.5 rounded-2xl bg-pinky-100 hover:bg-pinky-200 text-pinky-700 border border-pinky-300 transition">
+                <i class="fa-solid fa-heart text-pinky-500"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Column Left: Wheel of Fortune & Active Focused Task (7 cols) -->
+        <section class="lg:col-span-7 flex flex-col space-y-6">
+
+            <!-- Roata Norocului Card -->
+            <div class="glass-cute rounded-3xl p-6 relative overflow-hidden flex flex-col items-center justify-center">
+                <div class="w-full flex flex-col sm:flex-row items-center justify-between gap-3 mb-2">
+                    <div>
+                        <h2 class="text-lg font-bold text-pinky-900 flex items-center gap-2">
+                            <span>👑</span> Roata Sarcinilor
+                        </h2>
+                        <p class="text-xs text-pinky-600">Lasă roata să aleagă ce urmează să faci 🌸</p>
+                    </div>
+
+                    <!-- Filter by Energy -->
+                    <div class="flex items-center space-x-1 bg-pinky-100/80 p-1 rounded-2xl border border-pinky-200 text-xs flex-wrap gap-y-1">
+                        <button class="energy-filter-btn active px-3 py-1 rounded-xl transition text-pinky-800 font-bold bg-white shadow-sm" data-energy="all">Toate</button>
+                        <button class="energy-filter-btn px-3 py-1 rounded-xl transition text-pinky-600 hover:text-pinky-900" data-energy="quick">⚡ 15m</button>
+                        <button class="energy-filter-btn px-3 py-1 rounded-xl transition text-pinky-600 hover:text-pinky-900" data-energy="deep">🧠 Focus</button>
+                        <button class="energy-filter-btn px-3 py-1 rounded-xl transition text-pinky-600 hover:text-pinky-900" data-energy="deep_long">💎 Deep & Lung</button>
+                        <button class="energy-filter-btn px-3 py-1 rounded-xl transition text-pinky-600 hover:text-pinky-900" data-energy="errand">🛍️ 1-2h+ Drumuri</button>
+                        <button class="energy-filter-btn px-3 py-1 rounded-xl transition text-pinky-600 hover:text-pinky-900" data-energy="low">☕ Lejer</button>
+                    </div>
+                </div>
+
+                <!-- Multi-tag Filter Bar -->
+                <div class="w-full flex items-center gap-1.5 overflow-x-auto py-2 my-1 border-y border-pinky-100 text-xs scrollbar-none" id="tag-filter-bar">
+                    <span class="text-[11px] font-bold text-pinky-500 shrink-0">🏷️ Filtre:</span>
+                    <!-- Dynamic Tag Filters -->
+                </div>
+
+                <!-- Canvas Wheel Box -->
+                <div class="wheel-container my-3">
+                    <div class="wheel-pointer"></div>
+                    <canvas id="wheel-canvas" width="370" height="370" class="max-w-full h-auto cursor-pointer transition-transform duration-300 hover:scale-[1.02]"></canvas>
+                </div>
+
+                <!-- Spin Button -->
+                <button id="btn-spin" class="sparkle-btn mt-1 w-full max-w-xs py-3.5 px-6 rounded-2xl font-bold text-white shadow-lg active:scale-95 transition flex items-center justify-center space-x-2 text-base">
+                    <span>✨ ÎNVÂRTE ROATA ✨</span>
+                </button>
+            </div>
+
+            <!-- Active Focus Task & Pomodoro Block -->
+            <div id="active-task-container" class="glass-cute rounded-3xl p-6 transition-all duration-300">
+                <div class="flex items-center justify-between border-b border-pinky-200 pb-3 mb-4">
+                    <span class="text-xs font-bold uppercase tracking-wider text-pinky-600 flex items-center gap-1.5">
+                        <span>🎯</span> Task-ul Activ
+                    </span>
+                    <span id="active-task-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-pinky-100 text-pinky-700 border border-pinky-200">
+                        Niciun task ales
+                    </span>
+                </div>
+
+                <div id="active-task-empty" class="text-center py-6 text-pinky-400">
+                    <div class="text-3xl mb-2 animate-bounce">💖</div>
+                    <p class="text-xs font-medium text-pinky-600">Învârte roata ca să alegi următorul lucru de făcut!</p>
+                </div>
+
+                <div id="active-task-content" class="hidden">
+                    <h3 id="active-task-title" class="text-xl font-extrabold text-pinky-900 mb-1"></h3>
+                    <p id="active-task-desc" class="text-xs text-pinky-600 mb-4 font-medium"></p>
+
+                    <!-- Pomodoro Section -->
+                    <div class="bg-pinky-50/80 rounded-2xl p-4 border border-pinky-200 flex flex-col md:flex-row items-center justify-between gap-4">
+                        <div class="flex items-center space-x-4">
+                            <div class="text-4xl font-mono font-extrabold text-pinky-600 tracking-wider" id="pomo-timer-display">
+                                25:00
+                            </div>
+                            <div class="text-xs text-pinky-600 flex flex-col">
+                                <span class="font-bold text-pinky-800" id="pomo-mode-label">Timer Pomodoro 🍓</span>
+                                <span>Timp de concentrare</span>
+                            </div>
+                        </div>
+
+                        <!-- Timer & Action Buttons -->
+                        <div class="flex items-center space-x-2 flex-wrap gap-y-2">
+                            <button id="btn-pomo-toggle" class="px-4 py-2 bg-pinky-500 hover:bg-pinky-600 text-white rounded-xl text-xs font-bold transition shadow-md shadow-pinky-300 flex items-center gap-1">
+                                <i class="fa-solid fa-play" id="pomo-toggle-icon"></i> <span id="pomo-toggle-text">Start</span>
+                            </button>
+                            <button id="btn-pomo-reset" class="px-3 py-2 bg-pinky-100 hover:bg-pinky-200 text-pinky-700 rounded-xl text-xs font-bold transition">
+                                <i class="fa-solid fa-rotate-right"></i>
+                            </button>
+                            <button id="btn-send-wa-active" class="px-3 py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold transition shadow-md flex items-center gap-1" title="Trimite acest task pe WhatsApp">
+                                <i class="fa-brands fa-whatsapp text-sm"></i> WhatsApp
+                            </button>
+                            <button id="btn-complete-active" class="px-4 py-2 bg-pinky-600 hover:bg-pinky-700 text-white rounded-xl text-xs font-bold transition shadow-md shadow-pinky-400">
+                                <i class="fa-solid fa-check"></i> Gata! 🎉
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Reminder & Scheduled Task List Section -->
+            <div class="glass-cute rounded-3xl p-6">
+                <div class="flex items-center justify-between mb-4 border-b border-pinky-200 pb-3">
+                    <h2 class="text-base font-bold text-pinky-900 flex items-center gap-2">
+                        <span>⏰</span> Notificări & Remindere Programate
+                    </h2>
+                    <span class="text-xs bg-pinky-100 text-pinky-700 font-bold px-2.5 py-0.5 rounded-full" id="reminders-count-badge">0 setate</span>
+                </div>
+
+                <form id="reminder-form" class="grid grid-cols-1 sm:grid-cols-12 gap-3 mb-4">
+                    <input type="text" id="remind-task-text" placeholder="Ce vrei să-ți amintești? (ex: Ridică buletinul)" required class="sm:col-span-5 bg-white border border-pinky-200 focus:border-pinky-400 rounded-xl px-3.5 py-2 text-xs text-pinky-900 placeholder-pinky-300 outline-none">
+                    <input type="datetime-local" id="remind-datetime" required class="sm:col-span-4 bg-white border border-pinky-200 focus:border-pinky-400 rounded-xl px-3 py-2 text-xs text-pinky-900 outline-none">
+                    <button type="submit" class="sm:col-span-3 py-2 px-3 bg-pinky-500 hover:bg-pinky-600 text-white font-bold rounded-xl text-xs transition shadow-sm flex items-center justify-center gap-1">
+                        <i class="fa-solid fa-clock"></i> Setează
+                    </button>
+                </form>
+
+                <div id="reminders-list" class="space-y-2 max-h-48 overflow-y-auto pr-1">
+                    <!-- Dynamic reminders list -->
+                </div>
+            </div>
+
+        </section>
+
+        <!-- Column Right: Smart Task Manager & AI Breakdown (5 cols) -->
+        <section class="lg:col-span-5 flex flex-col space-y-6">
+
+            <!-- Add Task & AI Smart Breakdown Card -->
+            <div class="glass-cute rounded-3xl p-6">
+                <h2 class="text-lg font-bold text-pinky-900 mb-3 flex items-center gap-2">
+                    <span>🌸</span> Adaugă Task Nou
+                </h2>
+
+                <form id="add-task-form" class="space-y-3">
+                    <div>
+                        <input type="text" id="task-input-title" required placeholder="Ce ai de făcut azi? ✨" class="w-full bg-white border border-pinky-200 focus:border-pinky-400 rounded-2xl px-4 py-2.5 text-sm text-pinky-900 placeholder-pinky-300 outline-none transition">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-pinky-700 mb-1">Efort & Timp</label>
+                            <select id="task-input-energy" class="w-full bg-white border border-pinky-200 focus:border-pinky-400 rounded-xl px-3 py-2 text-xs text-pinky-800 outline-none">
+                                <option value="quick">⚡ Rapid (15 min)</option>
+                                <option value="deep" selected>🧠 Focus (25 min)</option>
+                                <option value="deep_long">💎 High Focus & Durată Lungă (1-2h+)</option>
+                                <option value="errand">🛍️ Low Focus & Time Drain (1-2h+ Drumuri)</option>
+                                <option value="low">☕ Lejer / Relax</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-pinky-700 mb-1">Categorie</label>
+                            <select id="task-input-category" class="w-full bg-white border border-pinky-200 focus:border-pinky-400 rounded-xl px-3 py-2 text-xs text-pinky-800 outline-none">
+                                <option value="Errands / Drumuri">🛍️ Errands / Drumuri</option>
+                                <option value="Logistică & Casă">🏠 Logistică & Casă</option>
+                                <option value="Personal">🌸 Personal</option>
+                                <option value="Muncă">💼 Muncă</option>
+                                <option value="Studiu">📚 Studiu</option>
+                                <option value="Self-care">💅 Self-care</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Optional Deadline Input -->
+                    <div>
+                        <label class="block text-xs font-bold text-pinky-700 mb-1">Deadline (Opțional) 📅</label>
+                        <input type="date" id="task-input-deadline" class="w-full bg-white border border-pinky-200 focus:border-pinky-400 rounded-xl px-3 py-2 text-xs text-pinky-800 outline-none">
+                    </div>
+
+                    <!-- Tag Selection Section -->
+                    <div>
+                        <label class="block text-xs font-bold text-pinky-700 mb-1.5">Alege Etichete (Opțional)</label>
+                        <div class="flex flex-wrap gap-1.5" id="add-task-tags-selector">
+                            <!-- Dynamic Tag Checkboxes -->
+                        </div>
+                    </div>
+
+                    <div class="flex items-center space-x-2 pt-1">
+                        <button type="submit" class="flex-1 py-2.5 rounded-xl bg-pinky-500 hover:bg-pinky-600 font-bold text-xs text-white transition shadow-md shadow-pinky-200 flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-heart"></i> Adaugă pe Roată
+                        </button>
+                        <button type="button" id="btn-ai-breakdown" class="py-2.5 px-3.5 rounded-xl bg-cute-magenta hover:opacity-90 font-bold text-xs text-white transition shadow-md flex items-center justify-center gap-1.5" title="Împarte automat task-ul în pași mici">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> Împarte în pași
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Task List & Actions -->
+            <div class="glass-cute rounded-3xl p-6 flex-1 flex flex-col">
+                <div class="flex items-center justify-between border-b border-pinky-200 pb-3 mb-4">
+                    <h2 class="text-base font-bold text-pinky-900 flex items-center gap-2">
+                        <span>🎀</span> Lista Mea de Sarcini
+                    </h2>
+                    <span id="task-count-badge" class="text-xs bg-pinky-100 border border-pinky-200 px-2.5 py-0.5 rounded-full text-pinky-700 font-bold">
+                        0 sarcini
+                    </span>
+                </div>
+
+                <!-- Active Tasks Scrollable List -->
+                <div id="tasks-list" class="space-y-2.5 overflow-y-auto max-h-[380px] pr-1 flex-1">
+                    <!-- Dynamic rendering -->
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Modal Settings / WhatsApp / Gemini Key -->
+    <div id="settings-modal" class="fixed inset-0 bg-pinky-950/40 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="cute-card max-w-md w-full rounded-3xl p-6 relative shadow-2xl">
+            <button id="btn-close-settings" class="absolute top-4 right-4 text-pinky-400 hover:text-pinky-700">
+                <i class="fa-solid fa-xmark text-xl"></i>
+            </button>
+            <h3 class="text-lg font-bold text-pinky-900 mb-1 flex items-center gap-2">
+                <span>⚙️</span> Setări & Integrare WhatsApp
+            </h3>
+            <p class="text-xs text-pinky-600 mb-4">Configurează notificările pe WhatsApp și cheia ta AI</p>
+
+            <div class="space-y-4">
+                <!-- WhatsApp Webhook CallMeBot Integration -->
+                <div class="p-3.5 bg-emerald-50 rounded-2xl border border-emerald-200">
+                    <h4 class="text-xs font-bold text-emerald-800 flex items-center gap-1.5 mb-1">
+                        <i class="fa-brands fa-whatsapp text-emerald-600 text-sm"></i> Notificări WhatsApp Automate (CallMeBot)
+                    </h4>
+                    <p class="text-[11px] text-emerald-700 mb-2">
+                        Obține gratuit un API Key WhatsApp trimițând textul <code class="bg-emerald-100 px-1 rounded font-mono text-emerald-900">I allow callmebot to send me messages</code> pe WhatsApp la numărul <strong>+34 644 10 55 84</strong>.
+                    </p>
+
+                    <div class="space-y-2">
+                        <input type="text" id="setting-phone" placeholder="Număr de telefon (ex: +407xxxxxxxx)" class="w-full bg-white border border-emerald-200 rounded-xl px-3 py-1.5 text-xs text-emerald-900 outline-none">
+                        <input type="text" id="setting-wa-apikey" placeholder="CallMeBot API Key (ex: 123456)" class="w-full bg-white border border-emerald-200 rounded-xl px-3 py-1.5 text-xs text-emerald-900 outline-none">
+                        <button id="btn-test-wa" class="w-full py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition">
+                            Trimite Mesaj de Test pe WhatsApp 📲
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-pinky-800 mb-1">Gemini AI Key (Opțional)</label>
+                    <input type="password" id="gemini-api-key" placeholder="AIzaSy..." class="w-full bg-white border border-pinky-200 focus:border-pinky-400 rounded-xl px-3.5 py-2 text-xs text-pinky-900 outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-pinky-800 mb-1">Durată Pomodoro (minute)</label>
+                    <input type="number" id="setting-pomo-min" value="25" min="1" max="120" class="w-full bg-white border border-pinky-200 focus:border-pinky-400 rounded-xl px-3.5 py-2 text-xs text-pinky-900 outline-none">
+                </div>
+
+                <div class="pt-3 border-t border-pinky-200 flex items-center justify-between">
+                    <div class="flex items-center space-x-2">
+                        <button id="btn-export-data" class="text-xs text-pinky-600 hover:text-pinky-800 font-bold bg-pinky-100 px-2.5 py-1 rounded-xl transition">
+                            💾 Descarcă Backup
+                        </button>
+                        <button id="btn-reset-data" class="text-xs text-rose-500 hover:underline font-bold">
+                            Resetează Datele
+                        </button>
+                    </div>
+                    <button id="btn-save-settings" class="px-4 py-2 bg-pinky-500 hover:bg-pinky-600 text-white rounded-xl text-xs font-bold transition shadow-sm">
+                        Salvează Setările ✨
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Motivational Notification Toast -->
+    <div id="toast" class="fixed bottom-6 right-6 z-50 cute-card rounded-2xl p-4 border border-pinky-300 shadow-2xl flex items-center space-x-3 transition-all duration-300 transform translate-y-20 opacity-0 pointer-events-none max-w-sm">
+        <div class="w-10 h-10 rounded-2xl bg-pinky-100 text-pinky-600 flex items-center justify-center shrink-0 text-xl">
+            💖
+        </div>
+        <div>
+            <h4 class="text-xs font-bold text-pinky-900" id="toast-title">Felicitări!</h4>
+            <p class="text-xs text-pinky-700" id="toast-msg">Ai finalizat sarcina cu succes.</p>
+        </div>
+    </div>
+
+    <!-- Application Script -->
+    <script>
+        // --- PREDEFINED TAGS DEFINITION ---
+        const AVAILABLE_TAGS = [
+            { id: 'high_focus_long', label: '💎 High Focus + Durată', bg: 'bg-violet-100', text: 'text-violet-800', border: 'border-violet-200' },
+            { id: 'errands', label: '🛍️ Drumuri / Errands', bg: 'bg-orange-100', text: 'text-orange-800', border: 'border-orange-200' },
+            { id: 'time_1_2h', label: '⏳ 1-2h+ Bucată de Timp', bg: 'bg-fuchsia-100', text: 'text-fuchsia-800', border: 'border-fuchsia-200' },
+            { id: 'lifeadmin', label: '🗂️ Life Admin / Acte', bg: 'bg-blue-100', text: 'text-blue-800', border: 'border-blue-200' },
+            { id: 'physical_drain', label: '🔋 Consum de Energie', bg: 'bg-rose-100', text: 'text-rose-800', border: 'border-rose-200' },
+            { id: 'no_brain', label: '🤖 Low Focus / Autopilot', bg: 'bg-purple-100', text: 'text-purple-800', border: 'border-purple-200' },
+            { id: 'indoor', label: '🏠 Indoor', bg: 'bg-indigo-100', text: 'text-indigo-700', border: 'border-indigo-200' },
+            { id: 'outdoor', label: '🌳 Outdoor', bg: 'bg-emerald-100', text: 'text-emerald-700', border: 'border-emerald-200' },
+            { id: 'free', label: '🆓 Zero cost', bg: 'bg-teal-100', text: 'text-teal-700', border: 'border-teal-200' },
+            { id: 'paid', label: '💸 Contra cost', bg: 'bg-amber-100', text: 'text-amber-700', border: 'border-amber-200' },
+            { id: 'quick_win', label: '⚡ Quick Win (<5m)', bg: 'bg-yellow-100', text: 'text-yellow-800', border: 'border-yellow-200' },
+            { id: 'lazy', label: '☁️ Low Energy', bg: 'bg-sky-100', text: 'text-sky-700', border: 'border-sky-200' },
+            { id: 'glowup', label: '💅 Glow-Up', bg: 'bg-pink-100', text: 'text-pink-700', border: 'border-pink-200' },
+            { id: 'offline', label: '🔌 Offline', bg: 'bg-stone-100', text: 'text-stone-700', border: 'border-stone-200' },
+            { id: 'online', label: '💻 Screen', bg: 'bg-purple-100', text: 'text-purple-700', border: 'border-purple-200' }
+        ];
+
+        // --- DATA STATE & PERSISTENCE ---
+        const DEFAULT_STATE = {
+            tasks: [
+                { id: '1', title: 'Ridică buletinul de la secția de poliție 🪪', category: 'Errands / Drumuri', energy: 'errand', deadline: '', tags: ['errands', 'time_1_2h', 'lifeadmin', 'outdoor', 'physical_drain', 'no_brain'], subtasks: [] },
+                { id: '2', title: 'Cumpără priză de la Dedeman 🔌', category: 'Errands / Drumuri', energy: 'errand', deadline: '', tags: ['errands', 'time_1_2h', 'outdoor', 'paid', 'no_brain'], subtasks: [] },
+                { id: '3', title: 'Drum la IKEA & ridicat decorațiuni 🏬', category: 'Errands / Drumuri', energy: 'errand', deadline: '', tags: ['errands', 'time_1_2h', 'outdoor', 'paid', 'physical_drain'], subtasks: [] },
+                { id: '4', title: 'Aruncă cutiile vechi din casă & curățenie 📦', category: 'Logistică & Casă', energy: 'errand', deadline: '', tags: ['time_1_2h', 'indoor', 'free', 'physical_drain', 'no_brain'], subtasks: [] },
+                { id: '5', title: 'Sesiune de învățat / lucru aprofundat (2h) 💎', category: 'Studiu', energy: 'deep_long', deadline: '', tags: ['high_focus_long', 'time_1_2h', 'indoor', 'free', 'online'], subtasks: [] },
+                { id: '6', title: 'Skincare & Mască de față hidratantă 💆‍♀️', category: 'Self-care', energy: 'quick', deadline: '', tags: ['indoor', 'free', 'glowup', 'offline'], subtasks: [] }
+            ],
+            reminders: [],
+            completedCount: 0,
+            streakDays: 1,
+            activeFilter: 'all',
+            selectedTagFilter: 'all',
+            activeTaskId: null,
+            apiKey: '',
+            waPhone: '',
+            waApiKey: '',
+            pomoDuration: 25
+        };
+
+        let appState = JSON.parse(localStorage.getItem('girly_todo_state')) || DEFAULT_STATE;
+
+        function saveState() {
+            localStorage.setItem('girly_todo_state', JSON.stringify(appState));
+            updateStatsUI();
+        }
+
+        function updateStatsUI() {
+            document.getElementById('stat-streak').textContent = `${appState.streakDays || 1} zile`;
+            document.getElementById('stat-completed').textContent = `${appState.completedCount || 0}/${appState.tasks.length}`;
+        }
+
+        // --- SOUND EFFECTS (Web Audio API) ---
+        function playTone(freq, duration = 0.1, type = 'sine') {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, ctx.currentTime);
+                gain.gain.setValueAtTime(0.1, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + duration);
+            } catch(e){}
+        }
+
+        // --- WHEEL DRAWING & SPINNING ---
+        let currentRotation = 0;
+        let isSpinning = false;
+        const pastelColors = ['#fecdd3', '#fbcfe8', '#e9d5ff', '#fed7aa', '#fef08a', '#c7d2fe', '#bae6fd', '#a7f3d0'];
+
+        function drawWheel() {
+            const canvas = document.getElementById('wheel-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const width = canvas.width;
+            const height = canvas.height;
+            const radius = width / 2 - 10;
+            const centerX = width / 2;
+            const centerY = height / 2;
+
+            ctx.clearRect(0, 0, width, height);
+
+            const activeTasks = getFilteredTasks();
+
+            if (activeTasks.length === 0) {
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffe4e6';
+                ctx.fill();
+                ctx.strokeStyle = '#f43f5e';
+                ctx.lineWidth = 4;
+                ctx.stroke();
+
+                ctx.fillStyle = '#e11d48';
+                ctx.font = 'bold 16px Quicksand';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('Adaugă task-uri pe roată! 🌸', centerX, centerY);
+                return;
+            }
+
+            const sliceAngle = (Math.PI * 2) / activeTasks.length;
+
+            activeTasks.forEach((task, index) => {
+                const startAngle = currentRotation + index * sliceAngle;
+                const endAngle = startAngle + sliceAngle;
+
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                ctx.arc(centerX, centerY, radius, startAngle, endAngle);
+                ctx.closePath();
+
+                ctx.fillStyle = pastelColors[index % pastelColors.length];
+                ctx.fill();
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                // Draw Text
+                ctx.save();
+                ctx.translate(centerX, centerY);
+                ctx.rotate(startAngle + sliceAngle / 2);
+                ctx.textAlign = 'right';
+                ctx.fillStyle = '#881337';
+                ctx.font = 'bold 13px Quicksand';
+                
+                let text = task.title;
+                if (text.length > 18) text = text.substring(0, 16) + '...';
+                ctx.fillText(text, radius - 20, 5);
+                ctx.restore();
+            });
+
+            // Center Pin
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 25, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+            ctx.strokeStyle = '#f43f5e';
+            ctx.lineWidth = 4;
+            ctx.stroke();
+
+            ctx.fillStyle = '#f43f5e';
+            ctx.font = '16px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('💖', centerX, centerY);
+        }
+
+        function spinWheel() {
+            if (isSpinning) return;
+            const activeTasks = getFilteredTasks();
+            if (activeTasks.length === 0) {
+                showToast('Adaugă sarcini!', 'Nu există niciun task vizibil pe roată.');
+                return;
+            }
+
+            isSpinning = true;
+            const spinRounds = 5 + Math.floor(Math.random() * 5);
+            const extraDegrees = Math.random() * 360;
+            const totalDegrees = spinRounds * 360 + extraDegrees;
+            const duration = 4000;
+            const startTime = performance.now();
+            const startRotation = currentRotation;
+            const targetRotation = startRotation + (totalDegrees * Math.PI / 180);
+
+            function animateSpin(now) {
+                const elapsed = now - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                const easeOut = 1 - Math.pow(1 - progress, 3);
+
+                currentRotation = startRotation + (targetRotation - startRotation) * easeOut;
+                drawWheel();
+
+                if (Math.random() < 0.1) playTone(400 + Math.random() * 200, 0.05);
+
+                if (progress < 1) {
+                    requestAnimationFrame(animateSpin);
+                } else {
+                    isSpinning = false;
+                    const sliceAngle = (Math.PI * 2) / activeTasks.length;
+                    const normalizedRotation = (Math.PI * 1.5 - (currentRotation % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+                    const selectedIndex = Math.floor(normalizedRotation / sliceAngle) % activeTasks.length;
+                    const selectedTask = activeTasks[selectedIndex];
+
+                    confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 } });
+                    playTone(587.33, 0.2); // D5
+                    setActiveTask(selectedTask.id);
+                }
+            }
+            requestAnimationFrame(animateSpin);
+        }
+
+        // --- ACTIVE TASK & POMODORO TIMER ---
+        let pomoInterval = null;
+        let pomoSecondsLeft = 25 * 60;
+        let isPomoRunning = false;
+
+        function setActiveTask(id) {
+            const task = appState.tasks.find(t => t.id === id);
+            if (!task) return;
+
+            appState.activeTaskId = id;
+            saveState();
+
+            document.getElementById('active-task-empty').classList.add('hidden');
+            document.getElementById('active-task-content').classList.remove('hidden');
+
+            const deadlineInfo = task.deadline ? ` • 📅 Deadline: ${formatDeadlineLabel(task.deadline).text}` : '';
+            document.getElementById('active-task-title').textContent = task.title;
+            document.getElementById('active-task-desc').textContent = `Categorie: ${task.category} • Efort: ${task.energy.toUpperCase()}${deadlineInfo}`;
+
+            let badgeText = '⭐ Focus Special';
+            if (task.energy === 'quick') badgeText = '⚡ Sarcină Rapidă';
+            if (task.energy === 'deep_long') badgeText = '💎 High Focus & Durată Lungă';
+            if (task.energy === 'errand') badgeText = '🛍️ Drum / 1-2h+ Time Drain';
+            if (task.energy === 'low') badgeText = '☕ Sarcină Lejeră';
+            document.getElementById('active-task-badge').textContent = badgeText;
+
+            resetPomodoro();
+            renderTasks();
+            drawWheel();
+        }
+
+        function updatePomoDisplay() {
+            const mins = Math.floor(pomoSecondsLeft / 60).toString().padStart(2, '0');
+            const secs = (pomoSecondsLeft % 60).toString().padStart(2, '0');
+            document.getElementById('pomo-timer-display').textContent = `${mins}:${secs}`;
+        }
+
+        function resetPomodoro() {
+            clearInterval(pomoInterval);
+            isPomoRunning = false;
+            pomoSecondsLeft = (appState.pomoDuration || 25) * 60;
+            document.getElementById('pomo-toggle-icon').className = 'fa-solid fa-play';
+            document.getElementById('pomo-toggle-text').textContent = 'Start';
+            updatePomoDisplay();
+        }
+
+        function togglePomodoro() {
+            if (!appState.activeTaskId) {
+                showToast('Alege un task!', 'Trebuie să ai un task activ pentru timer.');
+                return;
+            }
+
+            if (isPomoRunning) {
+                clearInterval(pomoInterval);
+                isPomoRunning = false;
+                document.getElementById('pomo-toggle-icon').className = 'fa-solid fa-play';
+                document.getElementById('pomo-toggle-text').textContent = 'Start';
+            } else {
+                isPomoRunning = true;
+                document.getElementById('pomo-toggle-icon').className = 'fa-solid fa-pause';
+                document.getElementById('pomo-toggle-text').textContent = 'Pauză';
+
+                pomoInterval = setInterval(() => {
+                    if (pomoSecondsLeft > 0) {
+                        pomoSecondsLeft--;
+                        updatePomoDisplay();
+                    } else {
+                        clearInterval(pomoInterval);
+                        isPomoRunning = false;
+                        playTone(880, 0.4);
+                        confetti({ particleCount: 100, spread: 80 });
+                        showToast('Timpul a expirat! 🎉', 'Ai finalizat sesiunea de Pomodoro!');
+                        resetPomodoro();
+                    }
+                }, 1000);
+            }
+        }
+
+        function completeActiveTask() {
+            if (!appState.activeTaskId) return;
+
+            appState.tasks = appState.tasks.filter(t => t.id !== appState.activeTaskId);
+            appState.completedCount = (appState.completedCount || 0) + 1;
+            appState.activeTaskId = null;
+            saveState();
+
+            document.getElementById('active-task-content').classList.add('hidden');
+            document.getElementById('active-task-empty').classList.remove('hidden');
+            document.getElementById('active-task-badge').textContent = 'Niciun task ales';
+
+            confetti({ particleCount: 120, spread: 90, origin: { y: 0.5 } });
+            playTone(659.25, 0.3);
+            showToast('Super! ✨', 'Sarcina a fost marcată ca finalizată.');
+
+            renderTasks();
+            drawWheel();
+        }
+
+        function deleteTask(id) {
+            if (appState.activeTaskId === id) {
+                appState.activeTaskId = null;
+                document.getElementById('active-task-content').classList.add('hidden');
+                document.getElementById('active-task-empty').classList.remove('hidden');
+            }
+            appState.tasks = appState.tasks.filter(t => t.id !== id);
+            saveState();
+            renderTasks();
+            drawWheel();
+        }
+
+        // --- WHATSAPP INTEGRATION ---
+        function sendToWhatsAppDirect(encodedText) {
+            const text = `✨ Task-ul meu de azi: ${decodeURIComponent(encodedText)} 🌸`;
+            window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
+        }
+
+        async function sendCallMeBotWhatsApp(message) {
+            if (!appState.waPhone || !appState.waApiKey) {
+                showToast('Setări WhatsApp incomplete', 'Introdu numărul și API Key-ul în setări.');
+                return false;
+            }
+            const phone = appState.waPhone.replace('+', '').trim();
+            const apiKey = appState.waApiKey.trim();
+            const url = `https://api.callmebot.com/whatsapp.php?phone=${phone}&text=${encodeURIComponent(message)}&apikey=${apiKey}`;
+
+            try {
+                await fetch(url, { mode: 'no-cors' });
+                showToast('Notificare WhatsApp trimisă! 📲', 'Verifică aplicația WhatsApp.');
+                return true;
+            } catch (err) {
+                showToast('Eroare la trimitere', 'Nu s-a putut trimite mesajul WhatsApp.');
+                return false;
+            }
+        }
+
+        // --- REMINDERS & BROWSER NOTIFICATIONS ---
+        function renderReminders() {
+            const container = document.getElementById('reminders-list');
+            if (!container) return;
+            container.innerHTML = '';
+
+            document.getElementById('reminders-count-badge').textContent = `${appState.reminders.length} setate`;
+
+            if (appState.reminders.length === 0) {
+                container.innerHTML = '<p class="text-xs text-pinky-400 py-2 text-center">Nicio notificare programată.</p>';
+                return;
+            }
+
+            appState.reminders.forEach((r, idx) => {
+                const dateObj = new Date(r.datetime);
+                const item = document.createElement('div');
+                item.className = 'flex items-center justify-between p-2 rounded-xl bg-white border border-pinky-200 text-xs';
+                item.innerHTML = `
+                    <div class="flex flex-col">
+                        <span class="font-bold text-pinky-800">${r.text}</span>
+                        <span class="text-[10px] text-pinky-500">⏰ ${dateObj.toLocaleString('ro-RO')}</span>
+                    </div>
+                    <button onclick="removeReminder(${idx})" class="text-pinky-400 hover:text-rose-500 p-1">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        function removeReminder(idx) {
+            appState.reminders.splice(idx, 1);
+            saveState();
+            renderReminders();
+        }
+
+        function checkRemindersLoop() {
+            const now = new Date().getTime();
+            const due = appState.reminders.filter(r => new Date(r.datetime).getTime() <= now);
+
+            if (due.length > 0) {
+                due.forEach(r => {
+                    playTone(800, 0.3);
+                    if ('Notification' in window && Notification.permission === 'granted') {
+                        new Notification('⏰ Reminder Planificator', {
+                            body: r.text,
+                            icon: 'https://cdn-icons-png.flaticon.com/512/3159/3159310.png'
+                        });
+                    }
+                    showToast('⏰ Reminder!', r.text);
+                    if (appState.waPhone && appState.waApiKey) {
+                        sendCallMeBotWhatsApp(`⏰ REMINDER: ${r.text}`);
+                    }
+                });
+
+                appState.reminders = appState.reminders.filter(r => new Date(r.datetime).getTime() > now);
+                saveState();
+                renderReminders();
+            }
+        }
+        setInterval(checkRemindersLoop, 10000);
+
+        // --- AI BREAKDOWN ---
+        async function runAIBreakdown() {
+            const titleInput = document.getElementById('task-input-title');
+            const title = titleInput.value.trim();
+            if (!title) {
+                showToast('Scrie un task!', 'Introdu titlul sarcinii pe care vrei să o împarți.');
+                return;
+            }
+
+            showToast('Se împarte sarcina ✨', 'Generăm pași mai mici...');
+
+            if (appState.apiKey) {
+                try {
+                    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${appState.apiKey}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            contents: [{
+                                parts: [{ text: `Descompune task-ul "${title}" în exact 3 pași clari și concreți în limba română. Răspunde DOAR cu pașii separați prin linie nouă, fără numere sau introducere.` }]
+                            }]
+                        })
+                    });
+                    const data = await response.json();
+                    const resultText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (resultText) {
+                        const steps = resultText.split('\n').filter(s => s.trim().length > 0);
+                        steps.forEach(step => addTask(step.trim(), 'deep', 'Personal', [...selectedTagsForNewTask]));
+                        titleInput.value = '';
+                        showToast('Gata! 🎉', `Am adăugat ${steps.length} pași pe roată!`);
+                        return;
+                    }
+                } catch(e){}
+            }
+
+            // Offline Fallback Breakdown
+            const fallbackSteps = [
+                `Pregătește spațiul și materialele pentru: ${title}`,
+                `Bloc principal de lucru concentrat (45-60 min): ${title}`,
+                `Revizuire și finalizare: ${title}`
+            ];
+            fallbackSteps.forEach(step => addTask(step, 'deep', 'Personal', [...selectedTagsForNewTask]));
+            titleInput.value = '';
+            showToast('Gata! 🎉', 'Am adăugat pașii simplificați pe roată!');
+        }
+
+        // --- TOAST NOTIFICATIONS ---
+        function showToast(title, msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-title').textContent = title;
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0', 'pointer-events-none');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0', 'pointer-events-none');
+            }, 3500);
+        }
+
+        // --- Selected tags for new task form ---
+        let selectedTagsForNewTask = [];
+
+        function renderTagSelector() {
+            const container = document.getElementById('add-task-tags-selector');
+            if (!container) return;
+            container.innerHTML = '';
+
+            AVAILABLE_TAGS.forEach(tag => {
+                const isSelected = selectedTagsForNewTask.includes(tag.id);
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `px-2.5 py-1 rounded-xl text-[11px] font-bold border transition ${
+                    isSelected 
+                        ? `${tag.bg} ${tag.text} ${tag.border} ring-2 ring-pinky-400` 
+                        : 'bg-white text-pinky-600 border-pinky-200 hover:bg-pinky-50'
+                }`;
+                btn.textContent = tag.label;
+                btn.addEventListener('click', () => {
+                    if (selectedTagsForNewTask.includes(tag.id)) {
+                        selectedTagsForNewTask = selectedTagsForNewTask.filter(t => t !== tag.id);
+                    } else {
+                        selectedTagsForNewTask.push(tag.id);
+                    }
+                    renderTagSelector();
+                });
+                container.appendChild(btn);
+            });
+        }
+
+        function renderTagFilterBar() {
+            const container = document.getElementById('tag-filter-bar');
+            if (!container) return;
+            container.innerHTML = '<span class="text-[11px] font-bold text-pinky-500 shrink-0">🏷️ Filtre:</span>';
+
+            const allBtn = document.createElement('button');
+            const isAll = appState.selectedTagFilter === 'all';
+            allBtn.className = `px-2.5 py-0.5 rounded-full text-[11px] font-bold border shrink-0 transition ${
+                isAll ? 'bg-pinky-500 text-white border-pinky-500' : 'bg-white text-pinky-600 border-pinky-200 hover:bg-pinky-50'
+            }`;
+            allBtn.textContent = 'Toate';
+            allBtn.addEventListener('click', () => {
+                appState.selectedTagFilter = 'all';
+                saveState();
+                renderTagFilterBar();
+                drawWheel();
+                renderTasks();
+            });
+            container.appendChild(allBtn);
+
+            AVAILABLE_TAGS.forEach(tag => {
+                const isSelected = appState.selectedTagFilter === tag.id;
+                const btn = document.createElement('button');
+                btn.className = `px-2.5 py-0.5 rounded-full text-[11px] font-bold border shrink-0 transition ${
+                    isSelected 
+                        ? 'bg-pinky-500 text-white border-pinky-500' 
+                        : `${tag.bg} ${tag.text} ${tag.border} hover:opacity-80`
+                }`;
+                btn.textContent = tag.label;
+                btn.addEventListener('click', () => {
+                    appState.selectedTagFilter = tag.id;
+                    saveState();
+                    renderTagFilterBar();
+                    drawWheel();
+                    renderTasks();
+                });
+                container.appendChild(btn);
+            });
+        }
+
+        function getFilteredTasks() {
+            return appState.tasks.filter(t => {
+                const matchesEnergy = appState.activeFilter === 'all' || t.energy === appState.activeFilter;
+                const matchesTag = appState.selectedTagFilter === 'all' || (t.tags && t.tags.includes(appState.selectedTagFilter));
+                return matchesEnergy && matchesTag;
+            });
+        }
+
+        // Helper for formatted deadline status without stress
+        function formatDeadlineLabel(deadlineStr) {
+            if (!deadlineStr) return null;
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const [y, m, d] = deadlineStr.split('-').map(Number);
+            const target = new Date(y, m - 1, d);
+            const diffDays = Math.round((target - today) / (1000 * 60 * 60 * 24));
+            const formattedDate = target.toLocaleDateString('ro-RO', { day: 'numeric', month: 'short' });
+
+            if (diffDays < 0) {
+                return { text: `Expirat (${formattedDate})`, badgeClass: 'bg-rose-100 text-rose-700 border-rose-300' };
+            }
+            if (diffDays === 0) {
+                return { text: `Azi (${formattedDate})`, badgeClass: 'bg-amber-100 text-amber-800 border-amber-300' };
+            }
+            if (diffDays === 1) {
+                return { text: `Mâine (${formattedDate})`, badgeClass: 'bg-pink-100 text-pink-800 border-pink-300' };
+            }
+            return { text: `Până la ${formattedDate}`, badgeClass: 'bg-purple-100 text-purple-700 border-purple-200' };
+        }
+
+        // --- TASK UI & MANAGEMENT WITH TAG BADGES ---
+        function renderTasks() {
+            const container = document.getElementById('tasks-list');
+            if (!container) return;
+            container.innerHTML = '';
+
+            const filteredTasks = getFilteredTasks();
+            document.getElementById('task-count-badge').textContent = `${filteredTasks.length} sarcini`;
+
+            if (filteredTasks.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 text-pinky-400 border border-dashed border-pinky-200 rounded-2xl bg-white/50">
+                        <p class="text-xs font-medium">Nicio sarcină în această categorie/etichetă 🎀</p>
+                    </div>`;
+                return;
+            }
+
+            filteredTasks.forEach(task => {
+                const isActive = appState.activeTaskId === task.id;
+                
+                const card = document.createElement('div');
+                card.className = `p-3.5 rounded-2xl border transition-all duration-200 flex flex-col space-y-2 ${
+                    isActive 
+                        ? 'bg-pinky-100/80 border-pinky-400 shadow-sm' 
+                        : 'bg-white border-pinky-200 hover:border-pinky-300'
+                }`;
+
+                let energyBadge = '';
+                if (task.energy === 'quick') energyBadge = '<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-bold">⚡ 15m Rapid</span>';
+                else if (task.energy === 'deep') energyBadge = '<span class="text-[10px] px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 font-bold">🧠 Focus</span>';
+                else if (task.energy === 'deep_long') energyBadge = '<span class="text-[10px] px-2 py-0.5 rounded-full bg-violet-100 text-violet-800 font-bold">💎 Deep & Lung</span>';
+                else if (task.energy === 'errand') energyBadge = '<span class="text-[10px] px-2 py-0.5 rounded-full bg-orange-100 text-orange-800 font-bold">🛍️ 1-2h+ Drumuri</span>';
+                else energyBadge = '<span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold">☕ Lejer</span>';
+
+                // Optional Deadline Badge
+                let deadlineBadge = '';
+                const dlInfo = formatDeadlineLabel(task.deadline);
+                if (dlInfo) {
+                    deadlineBadge = `<span class="text-[10px] px-2 py-0.5 rounded-full font-bold border ${dlInfo.badgeClass}">📅 ${dlInfo.text}</span>`;
+                }
+
+                // Render Tag Badges
+                let tagsHtml = '';
+                if (task.tags && task.tags.length > 0) {
+                    tagsHtml = task.tags.map(tagId => {
+                        const tagObj = AVAILABLE_TAGS.find(t => t.id === tagId);
+                        if (!tagObj) return '';
+                        return `<span class="text-[9px] px-2 py-0.5 rounded-lg font-bold ${tagObj.bg} ${tagObj.text} border ${tagObj.border}">${tagObj.label}</span>`;
+                    }).join('');
+                }
+
+                card.innerHTML = `
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="flex-1">
+                            <div class="flex items-center space-x-1.5 mb-1 flex-wrap gap-y-1">
+                                ${energyBadge}
+                                ${deadlineBadge}
+                                <span class="text-[10px] text-pinky-600 font-medium">🏷️ ${task.category}</span>
+                            </div>
+                            <h4 class="text-xs font-bold text-pinky-900 mb-1 flex-1">${task.title}</h4>
+                            <div class="flex flex-wrap gap-1 mt-1">
+                                ${tagsHtml}
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-1">
+                            <button onclick="sendToWhatsAppDirect('${encodeURIComponent(task.title)}')" title="Trimite pe WhatsApp" class="p-1.5 rounded-xl text-emerald-600 hover:bg-emerald-50 transition">
+                                <i class="fa-brands fa-whatsapp text-sm"></i>
+                            </button>
+                            <button onclick="setActiveTask('${task.id}')" title="Alege ca activ" class="p-1.5 rounded-xl text-pinky-500 hover:bg-pinky-100 transition">
+                                <i class="fa-solid fa-heart text-xs"></i>
+                            </button>
+                            <button onclick="deleteTask('${task.id}')" title="Șterge" class="p-1.5 rounded-xl text-pinky-400 hover:text-rose-600 hover:bg-pinky-100 transition">
+                                <i class="fa-solid fa-trash text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+
+                container.appendChild(card);
+            });
+        }
+
+        function addTask(title, energy, category, tags = [], deadline = '') {
+            const newTask = { id: Date.now().toString(), title, energy, category, deadline, tags, subtasks: [] };
+            appState.tasks.push(newTask);
+            saveState();
+            renderTasks();
+            drawWheel();
+        }
+
+        // --- INITIALIZATION & EVENT LISTENERS ---
+        window.addEventListener('load', () => {
+            renderTagSelector();
+            renderTagFilterBar();
+            renderTasks();
+            renderReminders();
+            drawWheel();
+            updateStatsUI();
+
+            // Form Submit Listener
+            const newForm = document.getElementById('add-task-form');
+            if (newForm) {
+                newForm.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const title = document.getElementById('task-input-title').value.trim();
+                    const energy = document.getElementById('task-input-energy').value;
+                    const category = document.getElementById('task-input-category').value;
+                    const deadline = document.getElementById('task-input-deadline')?.value || '';
+
+                    if (title) {
+                        addTask(title, energy, category, [...selectedTagsForNewTask], deadline);
+                        document.getElementById('task-input-title').value = '';
+                        if (document.getElementById('task-input-deadline')) {
+                            document.getElementById('task-input-deadline').value = '';
+                        }
+                        selectedTagsForNewTask = [];
+                        renderTagSelector();
+                    }
+                });
+            }
+
+            // Spin Button
+            document.getElementById('btn-spin')?.addEventListener('click', spinWheel);
+
+            // Energy Filters
+            document.querySelectorAll('.energy-filter-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    document.querySelectorAll('.energy-filter-btn').forEach(b => {
+                        b.classList.remove('active', 'bg-white', 'text-pinky-800', 'font-bold', 'shadow-sm');
+                        b.classList.add('text-pinky-600');
+                    });
+                    e.target.classList.add('active', 'bg-white', 'text-pinky-800', 'font-bold', 'shadow-sm');
+                    appState.activeFilter = e.target.dataset.energy;
+                    saveState();
+                    drawWheel();
+                    renderTasks();
+                });
+            });
+
+            // Pomodoro Buttons
+            document.getElementById('btn-pomo-toggle')?.addEventListener('click', togglePomodoro);
+            document.getElementById('btn-pomo-reset')?.addEventListener('click', resetPomodoro);
+            document.getElementById('btn-complete-active')?.addEventListener('click', completeActiveTask);
+            document.getElementById('btn-send-wa-active')?.addEventListener('click', () => {
+                const activeTask = appState.tasks.find(t => t.id === appState.activeTaskId);
+                if (activeTask) sendToWhatsAppDirect(encodeURIComponent(activeTask.title));
+            });
+
+            // AI Breakdown Button
+            document.getElementById('btn-ai-breakdown')?.addEventListener('click', runAIBreakdown);
+
+            // Reminders Form
+            document.getElementById('reminder-form')?.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const text = document.getElementById('remind-task-text').value.trim();
+                const datetime = document.getElementById('remind-datetime').value;
+                if (text && datetime) {
+                    appState.reminders.push({ text, datetime });
+                    saveState();
+                    renderReminders();
+                    document.getElementById('remind-task-text').value = '';
+                    document.getElementById('remind-datetime').value = '';
+                    showToast('Reminder setat! ⏰', 'Te vom anunța la data fixată.');
+                }
+            });
+
+            // Browser Notification Permission
+            document.getElementById('btn-request-notif')?.addEventListener('click', () => {
+                if ('Notification' in window) {
+                    Notification.requestPermission().then(permission => {
+                        if (permission === 'granted') showToast('Notificări activate! 🔔', 'Vei primi alerte directe pe ecran.');
+                    });
+                }
+            });
+
+            // Settings Modal Logic
+            const modal = document.getElementById('settings-modal');
+            document.getElementById('btn-open-settings')?.addEventListener('click', () => {
+                document.getElementById('gemini-api-key').value = appState.apiKey || '';
+                document.getElementById('setting-phone').value = appState.waPhone || '';
+                document.getElementById('setting-wa-apikey').value = appState.waApiKey || '';
+                document.getElementById('setting-pomo-min').value = appState.pomoDuration || 25;
+                modal?.classList.remove('hidden');
+            });
+
+            document.getElementById('btn-close-settings')?.addEventListener('click', () => {
+                modal?.classList.add('hidden');
+            });
+
+            document.getElementById('btn-save-settings')?.addEventListener('click', () => {
+                appState.apiKey = document.getElementById('gemini-api-key').value.trim();
+                appState.waPhone = document.getElementById('setting-phone').value.trim();
+                appState.waApiKey = document.getElementById('setting-wa-apikey').value.trim();
+                appState.pomoDuration = parseInt(document.getElementById('setting-pomo-min').value) || 25;
+                saveState();
+                resetPomodoro();
+                modal?.classList.add('hidden');
+                showToast('Setări salvate! ✨', 'Preferințele tale au fost actualizate.');
+            });
+
+            document.getElementById('btn-test-wa')?.addEventListener('click', () => {
+                appState.waPhone = document.getElementById('setting-phone').value.trim();
+                appState.waApiKey = document.getElementById('setting-wa-apikey').value.trim();
+                saveState();
+                sendCallMeBotWhatsApp('🌸 Mesaj de test din Planificatorul tău roz!');
+            });
+
+            document.getElementById('btn-reset-data')?.addEventListener('click', () => {
+                if (confirm('Sigur vrei să resetezi toate datele?')) {
+                    localStorage.removeItem('girly_todo_state');
+                    location.reload();
+                }
+            });
+
+            // Export Backup Data Function
+            document.getElementById('btn-export-data')?.addEventListener('click', () => {
+                const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(appState, null, 2));
+                const downloadAnchor = document.createElement('a');
+                downloadAnchor.setAttribute("href", dataStr);
+                downloadAnchor.setAttribute("download", `taskuri_backup_${new Date().toISOString().slice(0,10)}.json`);
+                document.body.appendChild(downloadAnchor);
+                downloadAnchor.click();
+                downloadAnchor.remove();
+                showToast('Backup salvat! 💾', 'A fost descărcat un fișier cu toate task-urile tale.');
+            });
+        });
+    </script>
+</body>
+</html>
