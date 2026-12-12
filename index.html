@@ -315,6 +315,18 @@
                         <input type="date" id="task-input-deadline" class="w-full bg-white border border-pinky-200 focus:border-pinky-400 rounded-xl px-3 py-2 text-xs text-pinky-800 outline-none">
                     </div>
 
+                    <div class="space-y-2">
+                        <label class="flex items-center gap-2 text-xs font-bold text-pinky-700">
+                            <input type="checkbox" id="task-input-recurring" class="accent-pink-500">
+                            Repetă acest task 🔁
+                        </label>
+                        <div id="task-recurrence-options" class="hidden flex items-center gap-2 pl-6">
+                            <label for="task-input-recurrence-days" class="text-xs text-pinky-700">Repetă la fiecare</label>
+                            <input type="number" id="task-input-recurrence-days" min="1" max="365" value="1" class="w-16 bg-white border border-pinky-200 focus:border-pinky-400 rounded-xl px-2 py-1 text-xs text-pinky-800 outline-none">
+                            <span class="text-xs text-pinky-700">zile</span>
+                        </div>
+                    </div>
+
                     <!-- Tag Selection Section -->
                     <div>
                         <label class="block text-xs font-bold text-pinky-700 mb-1.5">Alege Etichete (Opțional)</label>
@@ -862,7 +874,7 @@
 
             ctx.clearRect(0, 0, width, height);
 
-            const activeTasks = getFilteredTasks();
+            const activeTasks = getWheelTasks();
 
             if (activeTasks.length === 0) {
                 ctx.beginPath();
@@ -877,7 +889,12 @@
                 ctx.font = 'bold 16px Quicksand';
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.fillText('Adaugă task-uri pe roată! 🌸', centerX, centerY);
+                const hasUpcomingTasks = getFilteredTasks().some(task => task.nextDueDate > getLocalDateString());
+                ctx.fillText(
+                    hasUpcomingTasks ? 'Niciun task scadent azi 🌸' : 'Adaugă task-uri pe roată! 🌸',
+                    centerX,
+                    centerY
+                );
                 return;
             }
 
@@ -930,9 +947,13 @@
 
         function spinWheel() {
             if (isSpinning) return;
-            const activeTasks = getFilteredTasks();
+            const activeTasks = getWheelTasks();
             if (activeTasks.length === 0) {
-                showToast('Adaugă sarcini!', 'Nu există niciun task vizibil pe roată.');
+                const hasUpcomingTasks = getFilteredTasks().some(task => task.nextDueDate > getLocalDateString());
+                showToast(
+                    hasUpcomingTasks ? 'Niciun task scadent azi' : 'Adaugă sarcini!',
+                    hasUpcomingTasks ? 'Task-urile recurente vor reveni la data programată.' : 'Nu există niciun task vizibil pe roată.'
+                );
                 return;
             }
 
@@ -980,6 +1001,10 @@
         function setActiveTask(id) {
             const task = appState.tasks.find(t => t.id === id);
             if (!task) return;
+            if (task.nextDueDate && task.nextDueDate > getLocalDateString()) {
+                showToast('Task-ul nu este încă scadent', `Revine pe roată pe ${formatDateLabel(task.nextDueDate)}.`);
+                return;
+            }
 
             appState.activeTaskId = id;
             saveState();
@@ -1053,7 +1078,12 @@
         function completeActiveTask() {
             if (!appState.activeTaskId) return;
 
-            appState.tasks = appState.tasks.filter(t => t.id !== appState.activeTaskId);
+            const completedTask = appState.tasks.find(task => task.id === appState.activeTaskId);
+            if (completedTask?.recurrenceDays > 0) {
+                completedTask.nextDueDate = getDateAfterDays(completedTask.recurrenceDays);
+            } else {
+                appState.tasks = appState.tasks.filter(t => t.id !== appState.activeTaskId);
+            }
             appState.completedCount = (appState.completedCount || 0) + 1;
             appState.activeTaskId = null;
             saveState();
@@ -1064,7 +1094,12 @@
 
             confetti({ particleCount: 120, spread: 90, origin: { y: 0.5 } });
             playTone(659.25, 0.3);
-            showToast('Super! ✨', 'Sarcina a fost marcată ca finalizată.');
+            showToast(
+                'Super! ✨',
+                completedTask?.recurrenceDays > 0
+                    ? `Task-ul revine pe roată pe ${formatDateLabel(completedTask.nextDueDate)}.`
+                    : 'Sarcina a fost marcată ca finalizată.'
+            );
 
             renderTasks();
             drawWheel();
@@ -1303,6 +1338,33 @@
             });
         }
 
+        function getWheelTasks() {
+            const today = getLocalDateString();
+            return getFilteredTasks().filter(task => !task.nextDueDate || task.nextDueDate <= today);
+        }
+
+        function getLocalDateString(date = new Date()) {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function getDateAfterDays(days) {
+            const nextDate = new Date();
+            nextDate.setHours(0, 0, 0, 0);
+            nextDate.setDate(nextDate.getDate() + days);
+            return getLocalDateString(nextDate);
+        }
+
+        function formatDateLabel(dateString) {
+            const [year, month, day] = dateString.split('-').map(Number);
+            return new Date(year, month - 1, day).toLocaleDateString('ro-RO', {
+                day: 'numeric',
+                month: 'short'
+            });
+        }
+
         // Helper for formatted deadline status without stress
         function formatDeadlineLabel(deadlineStr) {
             if (!deadlineStr) return null;
@@ -1376,12 +1438,20 @@
                     }).join('');
                 }
 
+                let recurrenceBadge = '';
+                if (task.recurrenceDays > 0) {
+                    const isWaiting = task.nextDueDate && task.nextDueDate > getLocalDateString();
+                    const nextDueText = isWaiting ? ` • Revine ${formatDateLabel(task.nextDueDate)}` : '';
+                    recurrenceBadge = `<span class="text-[10px] px-2 py-0.5 rounded-full bg-pink-100 text-pink-700 font-bold">🔁 La fiecare ${task.recurrenceDays} zile${nextDueText}</span>`;
+                }
+
                 card.innerHTML = `
                     <div class="flex items-start justify-between gap-2">
                         <div class="flex-1">
                             <div class="flex items-center space-x-1.5 mb-1 flex-wrap gap-y-1">
                                 ${energyBadge}
                                 ${deadlineBadge}
+                                ${recurrenceBadge}
                                 <span class="text-[10px] text-pinky-600 font-medium">🏷️ ${task.category}</span>
                             </div>
                             <h4 class="text-xs font-bold text-pinky-900 mb-1 flex-1">${task.title}</h4>
@@ -1407,8 +1477,9 @@
             });
         }
 
-        function addTask(title, energy, category, tags = [], deadline = '') {
+        function addTask(title, energy, category, tags = [], deadline = '', recurrenceDays = 0) {
             const newTask = { id: Date.now().toString(), title, energy, category, deadline, tags, subtasks: [] };
+            if (recurrenceDays > 0) newTask.recurrenceDays = recurrenceDays;
             appState.tasks.push(newTask);
             saveState();
             renderTasks();
@@ -1528,6 +1599,13 @@
 
             // Form Submit Listener
             const newForm = document.getElementById('add-task-form');
+            const recurringCheckbox = document.getElementById('task-input-recurring');
+            const recurrenceDaysInput = document.getElementById('task-input-recurrence-days');
+            recurringCheckbox?.addEventListener('change', () => {
+                document.getElementById('task-recurrence-options').classList.toggle('hidden', !recurringCheckbox.checked);
+                recurrenceDaysInput.required = recurringCheckbox.checked;
+            });
+
             if (newForm) {
                 newForm.addEventListener('submit', (e) => {
                     e.preventDefault();
@@ -1535,13 +1613,23 @@
                     const energy = document.getElementById('task-input-energy').value;
                     const category = document.getElementById('task-input-category').value;
                     const deadline = document.getElementById('task-input-deadline')?.value || '';
+                    const recurrenceDays = recurringCheckbox.checked ? Number(recurrenceDaysInput.value) : 0;
+
+                    if (recurringCheckbox.checked && (!Number.isInteger(recurrenceDays) || recurrenceDays < 1 || recurrenceDays > 365)) {
+                        recurrenceDaysInput.reportValidity();
+                        return;
+                    }
 
                     if (title) {
-                        addTask(title, energy, category, [...selectedTagsForNewTask], deadline);
+                        addTask(title, energy, category, [...selectedTagsForNewTask], deadline, recurrenceDays);
                         document.getElementById('task-input-title').value = '';
                         if (document.getElementById('task-input-deadline')) {
                             document.getElementById('task-input-deadline').value = '';
                         }
+                        recurringCheckbox.checked = false;
+                        recurrenceDaysInput.required = false;
+                        document.getElementById('task-recurrence-options').classList.add('hidden');
+                        recurrenceDaysInput.value = '1';
                         selectedTagsForNewTask = [];
                         renderTagSelector();
                     }
