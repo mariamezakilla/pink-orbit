@@ -196,7 +196,7 @@
                 </button>
             </div>
 
-            <!-- Active Focus Task & Pomodoro Block -->
+            <!-- Active Task -->
             <div id="active-task-container" class="glass-cute rounded-3xl p-6 transition-all duration-300">
                 <div class="flex items-center justify-between border-b border-pinky-200 pb-3 mb-4">
                     <span class="text-xs font-bold uppercase tracking-wider text-pinky-600 flex items-center gap-1.5">
@@ -216,33 +216,13 @@
                     <h3 id="active-task-title" class="text-xl font-extrabold text-pinky-900 mb-1"></h3>
                     <p id="active-task-desc" class="text-xs text-pinky-600 mb-4 font-medium"></p>
 
-                    <!-- Pomodoro Section -->
-                    <div class="bg-pinky-50/80 rounded-2xl p-4 border border-pinky-200 flex flex-col md:flex-row items-center justify-between gap-4">
-                        <div class="flex items-center space-x-4">
-                            <div class="text-4xl font-mono font-extrabold text-pinky-600 tracking-wider" id="pomo-timer-display">
-                                25:00
-                            </div>
-                            <div class="text-xs text-pinky-600 flex flex-col">
-                                <span class="font-bold text-pinky-800" id="pomo-mode-label">Timer Pomodoro 🍓</span>
-                                <span>Timp de concentrare</span>
-                            </div>
-                        </div>
-
-                        <!-- Timer & Action Buttons -->
-                        <div class="flex items-center space-x-2 flex-wrap gap-y-2">
-                            <button id="btn-pomo-toggle" class="px-4 py-2 bg-pinky-500 hover:bg-pinky-600 text-white rounded-xl text-xs font-bold transition shadow-md shadow-pinky-300 flex items-center gap-1">
-                                <i class="fa-solid fa-play" id="pomo-toggle-icon"></i> <span id="pomo-toggle-text">Start</span>
-                            </button>
-                            <button id="btn-pomo-reset" class="px-3 py-2 bg-pinky-100 hover:bg-pinky-200 text-pinky-700 rounded-xl text-xs font-bold transition">
-                                <i class="fa-solid fa-rotate-right"></i>
-                            </button>
-                            <button id="btn-send-wa-active" class="px-3 py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold transition shadow-md flex items-center gap-1" title="Trimite acest task pe WhatsApp">
-                                <i class="fa-brands fa-whatsapp text-sm"></i> WhatsApp
-                            </button>
-                            <button id="btn-complete-active" class="px-4 py-2 bg-pinky-600 hover:bg-pinky-700 text-white rounded-xl text-xs font-bold transition shadow-md shadow-pinky-400">
-                                <i class="fa-solid fa-check"></i> Gata! 🎉
-                            </button>
-                        </div>
+                    <div class="flex items-center space-x-2 flex-wrap gap-y-2">
+                        <button id="btn-send-wa-active" class="px-3 py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold transition shadow-md flex items-center gap-1" title="Trimite acest task pe WhatsApp">
+                            <i class="fa-brands fa-whatsapp text-sm"></i> WhatsApp
+                        </button>
+                        <button id="btn-complete-active" class="px-4 py-2 bg-pinky-600 hover:bg-pinky-700 text-white rounded-xl text-xs font-bold transition shadow-md shadow-pinky-400">
+                            <i class="fa-solid fa-check"></i> Gata! 🎉
+                        </button>
                     </div>
                 </div>
             </div>
@@ -402,11 +382,6 @@
                     <input type="password" id="gemini-api-key" placeholder="AIzaSy..." class="w-full bg-white border border-pinky-200 focus:border-pinky-400 rounded-xl px-3.5 py-2 text-xs text-pinky-900 outline-none">
                 </div>
 
-                <div>
-                    <label class="block text-xs font-bold text-pinky-800 mb-1">Durată Pomodoro (minute)</label>
-                    <input type="number" id="setting-pomo-min" value="25" min="1" max="120" class="w-full bg-white border border-pinky-200 focus:border-pinky-400 rounded-xl px-3.5 py-2 text-xs text-pinky-900 outline-none">
-                </div>
-
                 <div class="pt-3 border-t border-pinky-200 flex items-center justify-between">
                     <div class="flex items-center space-x-2">
                         <button id="btn-export-data" class="text-xs text-pinky-600 hover:text-pinky-800 font-bold bg-pinky-100 px-2.5 py-1 rounded-xl transition">
@@ -506,8 +481,7 @@
             activeTaskId: null,
             apiKey: '',
             waPhone: '',
-            waApiKey: '',
-            pomoDuration: 25
+            waApiKey: ''
         };
 
         function freshDefaultState() {
@@ -613,7 +587,6 @@
                 document.getElementById('active-task-content')?.classList.add('hidden');
                 document.getElementById('active-task-empty')?.classList.remove('hidden');
                 document.getElementById('active-task-badge').textContent = 'Niciun task ales';
-                resetPomodoro();
             }
             renderTagSelector();
             renderTagFilterBar();
@@ -993,10 +966,7 @@
             requestAnimationFrame(animateSpin);
         }
 
-        // --- ACTIVE TASK & POMODORO TIMER ---
-        let pomoInterval = null;
-        let pomoSecondsLeft = 25 * 60;
-        let isPomoRunning = false;
+        // --- ACTIVE TASK ---
 
         function setActiveTask(id) {
             const task = appState.tasks.find(t => t.id === id);
@@ -1023,56 +993,8 @@
             if (task.energy === 'low') badgeText = '☕ Sarcină Lejeră';
             document.getElementById('active-task-badge').textContent = badgeText;
 
-            resetPomodoro();
             renderTasks();
             drawWheel();
-        }
-
-        function updatePomoDisplay() {
-            const mins = Math.floor(pomoSecondsLeft / 60).toString().padStart(2, '0');
-            const secs = (pomoSecondsLeft % 60).toString().padStart(2, '0');
-            document.getElementById('pomo-timer-display').textContent = `${mins}:${secs}`;
-        }
-
-        function resetPomodoro() {
-            clearInterval(pomoInterval);
-            isPomoRunning = false;
-            pomoSecondsLeft = (appState.pomoDuration || 25) * 60;
-            document.getElementById('pomo-toggle-icon').className = 'fa-solid fa-play';
-            document.getElementById('pomo-toggle-text').textContent = 'Start';
-            updatePomoDisplay();
-        }
-
-        function togglePomodoro() {
-            if (!appState.activeTaskId) {
-                showToast('Alege un task!', 'Trebuie să ai un task activ pentru timer.');
-                return;
-            }
-
-            if (isPomoRunning) {
-                clearInterval(pomoInterval);
-                isPomoRunning = false;
-                document.getElementById('pomo-toggle-icon').className = 'fa-solid fa-play';
-                document.getElementById('pomo-toggle-text').textContent = 'Start';
-            } else {
-                isPomoRunning = true;
-                document.getElementById('pomo-toggle-icon').className = 'fa-solid fa-pause';
-                document.getElementById('pomo-toggle-text').textContent = 'Pauză';
-
-                pomoInterval = setInterval(() => {
-                    if (pomoSecondsLeft > 0) {
-                        pomoSecondsLeft--;
-                        updatePomoDisplay();
-                    } else {
-                        clearInterval(pomoInterval);
-                        isPomoRunning = false;
-                        playTone(880, 0.4);
-                        confetti({ particleCount: 100, spread: 80 });
-                        showToast('Timpul a expirat! 🎉', 'Ai finalizat sesiunea de Pomodoro!');
-                        resetPomodoro();
-                    }
-                }, 1000);
-            }
         }
 
         function completeActiveTask() {
@@ -1654,9 +1576,6 @@
                 });
             });
 
-            // Pomodoro Buttons
-            document.getElementById('btn-pomo-toggle')?.addEventListener('click', togglePomodoro);
-            document.getElementById('btn-pomo-reset')?.addEventListener('click', resetPomodoro);
             document.getElementById('btn-complete-active')?.addEventListener('click', completeActiveTask);
             document.getElementById('btn-send-wa-active')?.addEventListener('click', () => {
                 const activeTask = appState.tasks.find(t => t.id === appState.activeTaskId);
@@ -1696,7 +1615,6 @@
                 document.getElementById('gemini-api-key').value = appState.apiKey || '';
                 document.getElementById('setting-phone').value = appState.waPhone || '';
                 document.getElementById('setting-wa-apikey').value = appState.waApiKey || '';
-                document.getElementById('setting-pomo-min').value = appState.pomoDuration || 25;
                 modal?.classList.remove('hidden');
             });
 
@@ -1708,9 +1626,7 @@
                 appState.apiKey = document.getElementById('gemini-api-key').value.trim();
                 appState.waPhone = document.getElementById('setting-phone').value.trim();
                 appState.waApiKey = document.getElementById('setting-wa-apikey').value.trim();
-                appState.pomoDuration = parseInt(document.getElementById('setting-pomo-min').value) || 25;
                 saveState();
-                resetPomodoro();
                 modal?.classList.add('hidden');
                 showToast('Setări salvate! ✨', 'Preferințele tale au fost actualizate.');
             });
